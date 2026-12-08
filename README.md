@@ -2,7 +2,7 @@
 [![rank](https://make.fun/badge/best-soccer-game-20261207-1600/xuqian193/best-soccer-game-20261207-1600/rank.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-soccer-game-20261207-1600)
 [![reward](https://make.fun/badge/best-soccer-game-20261207-1600/xuqian193/best-soccer-game-20261207-1600/reward.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600?utm_source=github&utm_medium=readme&utm_campaign=best-soccer-game-20261207-1600)
 
-# Striker's Cup
+# Striker's Cup — charge the shot, beat the keeper, take the cup
 
 A five-a-side soccer game built for the [make.fun](https://make.fun/bounty/best-soccer-game-20261207-1600) best soccer game bounty. Ember Foxes against Tide Sharks at Foxglove Park — ninety minutes in about two, with passing, pressing, charged shots, stamina, diving keepers and a crowd that erupts when the ball crosses the line.
 
@@ -50,5 +50,5 @@ node shoot.mjs                    # re-render the 4 screenshots in screenshots/
 - `game/index.html` + `game/src/` — the game (config, random, input, audio, physics, ai, world, particles, render, shots, main)
 - `main.ts` — submission program: copies `game/` and `screenshots/` to the output dir and writes `dossier.json`
 - `vendor/makefun-game.ts` — the kit's dossier library, verbatim
-- `screenshots/` — 4 real renders of the game (kickoff 0–0 at 02:37, an attack building, the goal that makes it 1–0 at 12:47, full time 2–1 at 90:00)
+- `screenshots/` — 4 real renders of the game (the title screen at kick-off, a charged shot at 0–0 in the 13th minute, the goal that makes it 1–0 at 12:47, full time 3–2 at 90:00 — K. Fox hat-trick)
 - `tests/` — node tests for the simulation
