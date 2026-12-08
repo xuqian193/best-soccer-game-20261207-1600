@@ -22,7 +22,7 @@ const MAX_FRAME = 0.25;
 const FULL_CHARGE_SECONDS = 0.9;
 
 const params = new URLSearchParams(window.location.search);
-const shot = params.get('shot');
+const stagedShotName = params.get('shot');
 const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
 const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 4294967296);
 
@@ -36,15 +36,18 @@ const fx = createParticles(createRandom(seed + 77));
 window.__game = world;
 window.__shotReady = false;
 
-function announce(message) {
+function announceStatus(message) {
   status.textContent = message;
 }
 
-function runShot(name) {
+function renderStagedScreenshot(name) {
   const scene = stageShot(name, world, fx);
-  // Let the celebration play out a little first, so confetti has spread and
-  // the crowd wave is mid-flight when the frame is taken.
-  for (let i = 0; i < 12; i += 1) fx.update(0.12, 10 + i * 0.12);
+  // Let the celebration play out just a little first, so confetti has spread
+  // and the crowd wave is mid-flight when the frame is taken — but only a
+  // little: confetti lives 1.2–2.4 s, and the old 12-step pre-run (1.44 s)
+  // left it dead and faded by the shutter. Three steps (0.36 s) keeps it
+  // bright and scattered.
+  for (let i = 0; i < 3; i += 1) fx.update(0.12, 10 + i * 0.12);
   let painted = 0;
   function paint() {
     renderer.draw(world, scene.screen, fx, performance.now());
@@ -55,7 +58,7 @@ function runShot(name) {
   requestAnimationFrame(paint);
 }
 
-function runGame() {
+function runLiveMatch() {
   const input = createInput(canvas);
   let screen = SCREEN_TITLE;
   let paused = false;
@@ -86,7 +89,7 @@ function runGame() {
     input.setPaused(false);
     shootPower = 0;
     screen = SCREEN_COUNTDOWN;
-    announce(`Kick off at Foxglove Park. Ember Foxes against Tide Sharks. Difficulty: ${DIFFICULTY[world.difficulty].label}.`);
+    announceStatus(`Kick off at Foxglove Park. Ember Foxes against Tide Sharks. Difficulty: ${DIFFICULTY[world.difficulty].label}.`);
   }
 
   function handleEvents(events) {
@@ -95,21 +98,21 @@ function runGame() {
       audio.cheer();
       audio.crowdSwell(true);
       fx.goalBurst(world.time, world.ball.x, world.ball.y);
-      announce(`Goal! ${banner ? banner.scorer : ''} scores. ${world.score.FOX} - ${world.score.SHK}.`);
+      announceStatus(`Goal! ${banner ? banner.scorer : ''} scores. ${world.score.FOX} - ${world.score.SHK}.`);
     }
     if (events & EVENT_HALFTIME) {
       audio.whistle(2);
       audio.crowdSwell(false);
-      announce(`Half time. ${world.score.FOX} - ${world.score.SHK}.`);
+      announceStatus(`Half time. ${world.score.FOX} - ${world.score.SHK}.`);
     }
     if (events & EVENT_FULLTIME) {
       audio.whistle(1, true);
       audio.crowdSwell(false);
-      announce(`Full time. Ember Foxes ${world.score.FOX}, Tide Sharks ${world.score.SHK}.`);
+      announceStatus(`Full time. Ember Foxes ${world.score.FOX}, Tide Sharks ${world.score.SHK}.`);
     }
     if (events & EVENT_SAVE) {
       audio.kick(0.9);
-      announce('Saved by the keeper!');
+      announceStatus('Saved by the keeper!');
     }
     if (events & EVENT_POST) {
       audio.kick(1);
@@ -124,22 +127,22 @@ function runGame() {
   function handleActions(actions) {
     if (actions & (ACTION_CONFIRM | ACTION_SHOOT_PRESS | ACTION_PASS)) audio.unlock();
     if (actions & ACTION_MUTE) {
-      announce(audio.toggleMute() ? 'Muted.' : 'Sound on.');
+      announceStatus(audio.toggleMute() ? 'Muted.' : 'Sound on.');
     }
     // Difficulty: 1/2/3 on the title screen, and after full time for the next
     // match. It never changes mid-match.
     if (screen === SCREEN_TITLE || screen === SCREEN_FULLTIME) {
       if (actions & ACTION_DIFFICULTY_EASY) {
         world.difficulty = 'easy';
-        announce('Difficulty: Easy. Press Space to kick off.');
+        announceStatus('Difficulty: Easy. Press Space to kick off.');
       }
       if (actions & ACTION_DIFFICULTY_NORMAL) {
         world.difficulty = 'normal';
-        announce('Difficulty: Normal. Press Space to kick off.');
+        announceStatus('Difficulty: Normal. Press Space to kick off.');
       }
       if (actions & ACTION_DIFFICULTY_HARD) {
         world.difficulty = 'hard';
-        announce('Difficulty: Hard. Press Space to kick off.');
+        announceStatus('Difficulty: Hard. Press Space to kick off.');
       }
     }
     if (actions & ACTION_RESTART && screen === SCREEN_FULLTIME) {
@@ -153,7 +156,7 @@ function runGame() {
       // celebration and half time alike — and never on the title screen.
       paused = !paused;
       input.setPaused(paused);
-      announce(paused ? 'Paused.' : 'Playing.');
+      announceStatus(paused ? 'Paused.' : 'Playing.');
     }
     if (actions & ACTION_CONFIRM && screen === SCREEN_TITLE) {
       startGame();
@@ -230,7 +233,7 @@ function runGame() {
     if (document.hidden && screen === SCREEN_PLAY && !paused) {
       paused = true;
       input.setPaused(true);
-      announce('Paused.');
+      announceStatus('Paused.');
     }
   });
 
@@ -240,9 +243,9 @@ function runGame() {
     stepEdges.tackle = true;
   });
 
-  announce("Striker's Cup. Press Space to kick off.");
+  announceStatus("Striker's Cup — charge the shot, beat the keeper, take the cup. Press Space to kick off.");
   requestAnimationFrame(frame);
 }
 
-if (shot) runShot(shot);
-else runGame();
+if (stagedShotName) renderStagedScreenshot(stagedShotName);
+else runLiveMatch();

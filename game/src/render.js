@@ -55,19 +55,14 @@ export function createRenderer(canvas) {
       });
     }
   }
+  // Top and bottom stands only: the side columns were the noisiest thing on
+  // the screen and carried no information. The dots sit at half strength so
+  // the pitch, not the stands, is the brightest thing in the frame.
   for (let row = 0; row < CROWD.rows; row += 1) {
     const yTop = 14 + row * 16;
     const yBottom = 700 - row * 16;
     crowdRow(yTop, 16, 1264, 0, 0.25);
     crowdRow(yBottom, 16, 1264, 0.5, 0.75);
-  }
-  for (let row = 0; row < CROWD.rows; row += 1) {
-    const xLeft = 14 + row * 16;
-    const xRight = 1266 - row * 16;
-    for (let y = 100; y <= 620; y += standGap) {
-      crowd.push({ x: xLeft, y: y + crowdRandom.range(-3, 3), colour: crowdColour(xLeft, y), t: 0.25 + ((y - 100) / 520) * 0.25 });
-      crowd.push({ x: xRight, y: y + crowdRandom.range(-3, 3), colour: crowdColour(xRight, y), t: 0.75 + ((y - 100) / 520) * 0.25 });
-    }
   }
 
   function drawStands(fx) {
@@ -76,6 +71,8 @@ export function createRenderer(canvas) {
     ctx.fillStyle = COLOURS.standEdge;
     ctx.fillRect(0, 0, CANVAS.width, 8);
     ctx.fillRect(0, CANVAS.height - 8, CANVAS.width, 8);
+    ctx.save();
+    ctx.globalAlpha = 0.5;
     for (const dot of crowd) {
       const lift = fx.crowdLift(dot.t);
       ctx.fillStyle = dot.colour;
@@ -83,6 +80,7 @@ export function createRenderer(canvas) {
       ctx.arc(dot.x, dot.y - lift, CROWD.dotRadius, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
   }
 
   function drawPitch() {
@@ -348,6 +346,13 @@ export function createRenderer(canvas) {
     const by = ball.y - ball.z;
     const scale = 1 + ball.z / 320;
     const r = PHYSICS.ballRadius * scale;
+    // A white ring outside the ball, so it reads as one white dot on the
+    // grass, in the net, at any size — even a 250 px cell.
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(ball.x, by, r + 3, 0, Math.PI * 2);
+    ctx.stroke();
     // The ball: white with black patches, outlined hard so it reads at speed
     // and at thumbnail size.
     ctx.fillStyle = '#ffffff';
@@ -395,6 +400,8 @@ export function createRenderer(canvas) {
     ctx.fillText(`${world.score.FOX} – ${world.score.SHK}`, CANVAS.width / 2, y0 + 28);
     // Clock, half and ground, big enough to read when shrunk. At full time
     // the sub-line says FULL TIME — not a second copy of the half and clock.
+    // The ground name used to sit on the right; it reads as noise at cell
+    // size, so the right half of the sub-line stays empty.
     ctx.font = `bold 32px ${FONT}`;
     ctx.fillText(formatClock(world.clockSeconds, world.half), CANVAS.width / 2, y0 + 66);
     ctx.font = `bold 20px ${FONT}`;
@@ -405,8 +412,6 @@ export function createRenderer(canvas) {
         : world.half === 1 ? '1ST HALF' : '2ND HALF',
       x0 + 16, y0 + 66,
     );
-    ctx.textAlign = 'right';
-    ctx.fillText(STADIUM.toUpperCase(), x0 + barW - 16, y0 + 66);
   }
 
   function drawPowerBar(world) {
@@ -415,13 +420,12 @@ export function createRenderer(canvas) {
     const h = 20;
     const x0 = (CANVAS.width - w) / 2;
     const y0 = CANVAS.height - 64;
+    // The bar and the shot-quality pill only: the 15 px "release to shoot"
+    // label was noise at cell size, and the title screen already teaches the
+    // key.
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    roundRect(x0 - 10, y0 - 24, w + 20, h + 34, 8);
+    roundRect(x0 - 10, y0 - 8, w + 20, h + 16, 8);
     ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = `bold 15px ${FONT}`;
-    ctx.textAlign = 'center';
-    ctx.fillText('SHOT POWER — release to shoot', CANVAS.width / 2, y0 - 10);
     ctx.fillStyle = 'rgba(255,255,255,0.25)';
     ctx.fillRect(x0, y0, w, h);
     const grad = ctx.createLinearGradient(x0, 0, x0 + w, 0);
@@ -439,10 +443,10 @@ export function createRenderer(canvas) {
     const shooter = world.controlled;
     if (shooter && world.ballCarrier && world.ballCarrier() === shooter) {
       const label = `SHOT ${shotQuality(world, shooter)}%`;
-      ctx.font = `bold 20px ${FONT}`;
+      ctx.font = `bold 24px ${FONT}`;
       const tw = ctx.measureText(label).width;
       ctx.fillStyle = 'rgba(0,0,0,0.6)';
-      roundRect(x0 + w + 8, y0 - 2, tw + 16, h + 4, 8);
+      roundRect(x0 + w + 8, y0 - 4, tw + 16, h + 8, 8);
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'left';
@@ -451,13 +455,13 @@ export function createRenderer(canvas) {
     }
   }
 
-  function drawStaminaBar(world) {
+  function drawStaminaBar(world, lift = 0) {
     const player = world.controlled;
     if (!player) return;
     const w = 230;
     const h = 14;
     const x0 = 24;
-    const y0 = CANVAS.height - 40;
+    const y0 = CANVAS.height - 40 - lift;
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     roundRect(x0 - 10, y0 - 24, w + 20, h + 34, 8);
     ctx.fill();
@@ -510,18 +514,6 @@ export function createRenderer(canvas) {
     ctx.fillText(world.commentary, x0, y0 + 1);
   }
 
-  /** The kickoff cover title, drawn over the play screen for the 1-start shot. */
-  function drawKickoffTitle(world) {
-    if (!world.coverTitle) return;
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.7)';
-    ctx.shadowBlur = 12;
-    centreText("STRIKER'S CUP — KICK OFF", 138, 42, '#ffffff');
-    ctx.shadowBlur = 16;
-    centreText('3', 245, 120, COLOURS.gold);
-    ctx.restore();
-  }
-
   function roundRect(x, y, w, h, r) {
     ctx.beginPath();
     ctx.moveTo(x + r, y);
@@ -543,26 +535,12 @@ export function createRenderer(canvas) {
   function drawGoalBanner(world) {
     const banner = world.goalBanner;
     if (!banner) return;
-    // Never throw on an unknown team: fall back to the Foxes' name.
-    const team = TEAMS[banner.team] || TEAMS.FOX;
+    // One line only: the band hugs the GOAL! word and ends above the players
+    // and the ball, so the celebration stays visible. The scoreboard already
+    // shows the score, and the commentary pill says who scored and how.
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.fillRect(0, 235, CANVAS.width, 190);
+    ctx.fillRect(0, 232, CANVAS.width, 120);
     centreText('GOAL!', 295, 96, COLOURS.gold);
-    if (banner.og) {
-      centreText(
-        `${banner.scorer} puts it in his own net!`,
-        355, 30, '#ffffff',
-      );
-    } else {
-      centreText(
-        `${banner.scorer} scores for the ${team.name} — ${banner.minute}'`,
-        355, 30, '#ffffff',
-      );
-    }
-    ctx.font = `bold 40px ${FONT}`;
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(`${TEAMS.FOX.short} ${world.score.FOX} – ${world.score.SHK} ${TEAMS.SHK.short}`, CANVAS.width / 2, 402);
   }
 
   function drawCountdown(world) {
@@ -591,11 +569,11 @@ export function createRenderer(canvas) {
         : foxWon ? 'Ember Foxes win it!' : 'Tide Sharks take it!',
       192, 30, COLOURS.gold,
     );
-    ctx.font = `bold 84px ${FONT}`;
+    ctx.font = `bold 96px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(`${world.score.FOX} – ${world.score.SHK}`, CANVAS.width / 2, 278);
+    ctx.fillText(`${world.score.FOX} – ${world.score.SHK}`, CANVAS.width / 2, 272);
     // Man of the match: the name with the most goals (own goals do not count).
     const tally = {};
     for (const s of world.scorers) {
@@ -609,7 +587,7 @@ export function createRenderer(canvas) {
         motmGoals = n;
       }
     }
-    let y = 330;
+    let y = 338;
     if (motm) {
       centreText(`★ MAN OF THE MATCH — ${motm} (${motmGoals} goal${motmGoals > 1 ? 's' : ''})`, y, 26, COLOURS.gold);
       y += 38;
@@ -702,7 +680,8 @@ export function createRenderer(canvas) {
     ctx.fillRect(0, 0, CANVAS.width, CANVAS.height);
     centreText(GAME_TITLE.toUpperCase(), 168, 92, '#ffffff');
     centreText(`${STADIUM}  •  EMBER FOXES vs TIDE SHARKS`, 232, 28, COLOURS.gold);
-    centreText('Five-a-side. Ninety minutes in two. Build the move, then finish it.', 278, 24, COLOURS.dimText);
+    centreText('Charge the shot, beat the keeper, take the cup.', 278, 24, COLOURS.dimText);
+    centreText('CHARGED SHOTS · PRESSING PAIRS · DIVING KEEPERS · STAMINA · MUSIC · 3 DIFFICULTIES', 312, 20, COLOURS.gold);
     const lines = [
       ['WASD / ARROWS', 'Move — you control the Fox nearest the ball'],
       ['J or LEFT CLICK', 'Pass to the highlighted teammate'],
@@ -732,6 +711,24 @@ export function createRenderer(canvas) {
     ctx.fillRect(0, 0, CANVAS.width, CANVAS.height);
     centreText('PAUSED', 330, 64, '#ffffff');
     centreText('Press P or ESC to resume', 400, 24, COLOURS.dimText);
+  }
+
+  /**
+   * The count ticker: one gold line on a dark bar along the bottom, the same
+   * format on every staged shot. The text comes from the staging (shots.js),
+   * so it always matches the numbers the frame itself shows.
+   */
+  function drawTicker(world) {
+    if (!world.ticker) return;
+    const h = 28;
+    const y0 = CANVAS.height - h;
+    ctx.fillStyle = 'rgba(0,0,0,0.78)';
+    ctx.fillRect(0, y0, CANVAS.width, h);
+    ctx.fillStyle = COLOURS.gold;
+    ctx.font = `bold 18px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(world.ticker, CANVAS.width / 2, y0 + h / 2 + 1);
   }
 
   /** Paint one frame. `screen` is one of the SCREEN_* constants. */
@@ -783,10 +780,13 @@ export function createRenderer(canvas) {
     if (screen !== SCREEN_TITLE) drawScoreboard(world, screen);
     if (screen === SCREEN_PLAY) {
       drawPowerBar(world);
-      drawStaminaBar(world);
-      drawHints();
+      // Staged frames lift the stamina bar clear of the ticker; live play
+      // keeps it where it was.
+      drawStaminaBar(world, world.staged ? 28 : 0);
+      // The key hints are noise at cell size and the title screen already
+      // teaches them — staged frames drop them, live play keeps them.
+      if (!world.staged) drawHints();
       drawCommentary(world);
-      drawKickoffTitle(world);
     }
     if (screen === SCREEN_COUNTDOWN) drawCountdown(world);
     if (screen === SCREEN_GOAL) {
@@ -797,6 +797,8 @@ export function createRenderer(canvas) {
     if (screen === SCREEN_FULLTIME) drawFullTime(world);
     if (screen === SCREEN_TITLE) drawTitle(world);
     if (screen === SCREEN_PAUSED) drawPaused();
+    // The count ticker, on staged frames only, last so it sits on top.
+    if (world.staged) drawTicker(world);
   }
 
   return { draw, canvas };
