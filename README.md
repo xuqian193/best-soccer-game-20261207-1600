@@ -50,5 +50,5 @@ node shoot.mjs                    # re-render the 4 screenshots in screenshots/
 - `game/index.html` + `game/src/` — the game (config, random, input, audio, physics, ai, world, particles, render, shots, main)
 - `main.ts` — submission program: copies `game/` and `screenshots/` to the output dir and writes `dossier.json`
 - `vendor/makefun-game.ts` — the kit's dossier library, verbatim
-- `screenshots/` — 4 real renders of the game (the title screen at kick-off, a charged shot at 0–0 in the 13th minute, the goal that makes it 1–0 at 12:47, full time 3–2 at 90:00 — K. Fox hat-trick)
+- `screenshots/` — 4 real renders of the game (the title screen at kick-off, a charged shot at 1–0 in the 35th minute, the hat-trick winner that makes it 3–2 at 84:00, full time 3–2 at 90:00 — K. Fox hat-trick)
 - `tests/` — node tests for the simulation
