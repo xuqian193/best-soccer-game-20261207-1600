@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRandom } from '../game/src/random.js';
-import { GOAL, PHYSICS, PITCH_CENTRE, PLAYER_NAMES, STAMINA, STEP, TEAMS } from '../game/src/config.js';
+import { COLOURS, GOAL, PHYSICS, PITCH_CENTRE, PLAYER_NAMES, STAMINA, STEP, TEAMS } from '../game/src/config.js';
 import { bouncePosts, checkGoal, makeBall, stepBall } from '../game/src/physics.js';
 import { decidePlayer, goalkeeperDive, pressTackle, shotQuality } from '../game/src/ai.js';
 import {
@@ -786,20 +786,81 @@ test('all four staged shots render without throwing', () => {
     if (name === 'end') {
       assert.equal(world.attackLeft, 'FOX');
       assert.deepEqual(world.scorers.map((s) => s.minute), [13, 42, 58, 71, 84]);
-      // The teams line up in two columns pulled in off the goal lines.
+      // The teams line up in two columns pulled in off the goal lines, the
+      // Foxes converging on their man of the match in a shallow chevron.
       const foxXs = world.players.filter((p) => p.team === 'FOX').map((p) => p.x);
       const shkXs = world.players.filter((p) => p.team === 'SHK').map((p) => p.x);
-      assert.ok(foxXs.every((x) => x >= 200 && x <= 280), 'the Foxes line up inside the left third');
-      assert.ok(shkXs.every((x) => x >= 1000 && x <= 1080), 'the Sharks line up inside the right third');
-      // The ball sits at the man of the match's feet: K. Fox, fifth Fox.
-      const motm = world.players.find((p) => p.team === 'FOX' && p.number === 5);
-      assert.ok(Math.abs(world.ball.x - motm.x) < 60 && world.ball.y > motm.y,
-        'the ball is at the man of the match\'s feet');
+      assert.ok(foxXs.every((x) => x >= 300 && x <= 370), 'the Foxes line up inside the left third');
+      assert.ok(shkXs.every((x) => x >= 940 && x <= 980), 'the Sharks line up inside the right third');
+      // The ball sits centred under the stat cards, not alone in a corner.
+      assert.equal(world.ball.x, 640);
+      assert.equal(world.ball.y, 668);
     }
   }
 });
 
 // ---- Audit fixes: own goals, saves, run arrows, stamina, half-time clock ----
+
+test('keeper jerseys stand out from the grass and their own outfield', () => {
+  for (const team of [TEAMS.FOX, TEAMS.SHK]) {
+    assert.notEqual(team.keeper, team.primary,
+      'the keeper must not wear the outfield shirt');
+    assert.notEqual(team.keeper, COLOURS.grassA,
+      'the keeper must not wear the grass');
+    assert.notEqual(team.keeper, COLOURS.grassB,
+      'the keeper must not wear the grass');
+  }
+  assert.notEqual(TEAMS.SHK.keeper, '#a3e635',
+    'the Shark keeper must not be lime on lime grass');
+});
+
+test('the PASS verb pill is drawn big enough to read in a 250 px cell', () => {
+  const fonts = [];
+  const gradient = { addColorStop() {} };
+  const ctx = new Proxy({}, {
+    get(_t, key) {
+      if (key === 'createLinearGradient') return () => gradient;
+      if (key === 'measureText') return () => ({ width: 120 });
+      return () => {};
+    },
+    set(_t, key, value) {
+      if (key === 'font') fonts.push(value);
+      return true;
+    },
+  });
+  const canvas = { width: 0, height: 0, getContext: () => ctx };
+  const world = createWorld(createRandom(20261207));
+  const fx = createParticles(createRandom(20261207 + 77));
+  const scene = stageShot('play', world, fx);
+  const renderer = createRenderer(canvas);
+  renderer.draw(world, scene.screen, fx, 1000);
+  assert.ok(fonts.some((f) => f.startsWith('bold 28px')),
+    `the verb pill should be 28 px bold: ${fonts.join(' | ')}`);
+});
+
+test('the title screen carries a readable scoreboard', () => {
+  const drawn = [];
+  const gradient = { addColorStop() {} };
+  const ctx = new Proxy({}, {
+    get(_t, key) {
+      if (key === 'createLinearGradient') return () => gradient;
+      if (key === 'measureText') return () => ({ width: 120 });
+      if (key === 'fillText') return (...args) => { drawn.push(args); };
+      return () => {};
+    },
+    set() { return true; },
+  });
+  const canvas = { width: 0, height: 0, getContext: () => ctx };
+  const world = createWorld(createRandom(20261207));
+  const fx = createParticles(createRandom(20261207 + 77));
+  const scene = stageShot('title', world, fx);
+  const renderer = createRenderer(canvas);
+  renderer.draw(world, scene.screen, fx, 1000);
+  assert.ok(drawn.some(([text]) => String(text).includes('0 – 0')),
+    'the title screen should show the kick-off score');
+  assert.ok(drawn.some(([text]) => String(text) === '00:00'),
+    'the title screen should show the kick-off clock');
+});
 
 function playFullMatch(seed) {
   const world = createWorld(createRandom(seed));
