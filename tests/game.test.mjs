@@ -10,6 +10,7 @@ import {
   createWorld, drainStamina, formatClock, passToTeammate, shootBall,
   stepWorld, EVENT_FULLTIME, EVENT_GOAL, EVENT_HALFTIME,
   EVENT_SAVE, PHASE_FULLTIME, PHASE_GOAL, PHASE_HALFTIME, PHASE_PLAY,
+  PHASE_TITLE,
 } from '../game/src/world.js';
 import { createRenderer, SCREEN_FULLTIME, SCREEN_GOAL, SCREEN_HALFTIME, SCREEN_PLAY, SCREEN_TITLE } from '../game/src/render.js';
 import { createParticles } from '../game/src/particles.js';
@@ -735,28 +736,42 @@ test('a second-half kickoff puts the Fox keeper on the right goal', () => {
 });
 
 test('all four staged shots render without throwing', () => {
-  for (const name of ['start', 'play', 'goal', 'end']) {
+  for (const name of ['title', 'play', 'goal', 'end']) {
     const world = drawShot(name);
-    if (name === 'start') {
-      assert.equal(world.coverTitle, true);
+    if (name === 'title') {
+      assert.equal(world.phase, PHASE_TITLE);
       assert.equal(world.score.FOX, 0);
       assert.equal(world.score.SHK, 0);
-      assert.equal(formatClock(world.clockSeconds), '02:37');
+    }
+    if (name === 'play') {
+      // The shot before the opener: 12:31, 0–0, nine-tenths charged,
+      // stamina down to 32, the ball 24 px ahead of the carrier's boots.
+      assert.equal(formatClock(world.clockSeconds), '12:31');
+      assert.equal(world.score.FOX, 0);
+      assert.equal(world.chargePower, 0.9);
+      assert.equal(world.controlled.stamina, 32);
+      assert.equal(world.ball.x - world.controlled.x, 24);
+      assert.equal(world.passArrow, null);
+      assert.equal(world.runArrows.length, 1);
     }
     if (name === 'goal') {
       assert.equal(world.goalBanner.minute, 13);
       assert.equal(world.scorers[0].minute, 13);
-      assert.equal(world.ball.x, 1192);
-      assert.ok(world.commentary.startsWith("13' GOAL!"));
+      assert.equal(world.ball.x, 1188);
+      assert.ok(world.commentary.startsWith("13' K. Fox"));
     }
     if (name === 'end') {
       assert.equal(world.attackLeft, 'FOX');
-      assert.deepEqual(world.scorers.map((s) => s.minute), [13, 42, 79]);
-      // The teams line up in two columns at the sides, winners left.
+      assert.deepEqual(world.scorers.map((s) => s.minute), [13, 42, 58, 71, 84]);
+      // The teams line up in two columns pulled in off the goal lines.
       const foxXs = world.players.filter((p) => p.team === 'FOX').map((p) => p.x);
       const shkXs = world.players.filter((p) => p.team === 'SHK').map((p) => p.x);
-      assert.ok(foxXs.every((x) => x === 120), 'the Foxes line up on the left');
-      assert.ok(shkXs.every((x) => x === 1160), 'the Sharks line up on the right');
+      assert.ok(foxXs.every((x) => x >= 200 && x <= 280), 'the Foxes line up inside the left third');
+      assert.ok(shkXs.every((x) => x >= 1000 && x <= 1080), 'the Sharks line up inside the right third');
+      // The ball sits at the man of the match's feet: K. Fox, fifth Fox.
+      const motm = world.players.find((p) => p.team === 'FOX' && p.number === 5);
+      assert.ok(Math.abs(world.ball.x - motm.x) < 60 && world.ball.y > motm.y,
+        'the ball is at the man of the match\'s feet');
     }
   }
 });
