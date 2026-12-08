@@ -31,7 +31,7 @@ function placeByNumber(world, team, number, x, y) {
 function stageTitle(world) {
   world.reset();
   world.phase = PHASE_TITLE;
-  world.ticker = 'KICK-OFF 00:00 · FOX 0–0 SHK · 5-A-SIDE · 90 MINUTES IN TWO · 3 DIFFICULTIES';
+  world.ticker = "KICK-OFF 00:00 · FOX 0–0 SHK · 5-A-SIDE · TWO 45' HALVES · 3 DIFFICULTIES";
   return { screen: SCREEN_TITLE };
 }
 
@@ -88,8 +88,10 @@ function stagePlay(world) {
   // runner wide right (with a PASS pill on it, and the runner ringed), and
   // one yellow run arrow showing the runner breaking toward the box. The
   // pass is the story here as much as the shot: two options, one frame.
+  // The run arrow stops short of the receiver's ring (905, not 944), so
+  // its 16 px head shows clear of the circle instead of hiding behind it.
   world.runArrows = [
-    { x: 820, y: 300, tx: 944, ty: 300, until: 30 },
+    { x: 820, y: 300, tx: 905, ty: 300, until: 30 },
   ];
   world.passTarget = { player: target, until: 30 };
   world.passArrow = { x: 664, y: PITCH_CENTRE.y, tx: 950, ty: 300, until: 30 };
@@ -190,9 +192,10 @@ function stageGoal(world, fx) {
 
 /**
  * The full-time frame: 3–2, K. Fox hat-trick, the scorers board and the
- * match stats. The teams stand in two columns pulled in off the goal lines,
- * winners celebrating, losers slumped, and the ball sits at the man of the
- * match's feet.
+ * match stats. The teams stand in two columns pulled in off the goal lines
+ * — the Foxes converging on their man of the match in a shallow chevron,
+ * the Sharks standing apart and slumped — and the ball sits centred under
+ * the stat cards.
  */
 function stageEnd(world) {
   world.reset();
@@ -218,27 +221,32 @@ function stageEnd(world) {
   world.ticker = "K. FOX 13' · 58' · 84' — HAT-TRICK · FOX 3–2 SHK · SHOTS 14–9";
   // Second half: the ends have changed, so re-lay the kickoff — the Fox
   // keeper now guards the right goal — then line the teams up in two columns
-  // pulled in off the goal lines, so the middle is not a parade at the edges.
+  // pulled in off the goal lines, so the middle is not a parade at the
+  // edges. The Foxes drift toward the centre as the column descends, a
+  // shallow chevron converging on their man of the match at the bottom;
+  // the Sharks stay a straight, slumped line, standing apart.
   world.attackLeft = 'FOX';
   world.kickoff('SHK');
   const foxCol = world.players.filter((p) => p.team === 'FOX');
   const shkCol = world.players.filter((p) => p.team === 'SHK');
   foxCol.forEach((p, i) => {
-    p.x = 220 + (i % 2) * 40;
+    p.x = 300 + (i % 2) * 40 + i * 10;
     p.y = 250 + i * 68;
     p.celebrating = 3;
     p.facing = 0;
   });
   shkCol.forEach((p, i) => {
-    p.x = 1020 + (i % 2) * 40;
+    p.x = 940 + (i % 2) * 40;
     p.y = 250 + i * 68;
     p.slumped = true;
     p.facing = Math.PI;
   });
-  // The ball at the man of the match's feet: K. Fox is the fifth Fox, at
-  // (220, 522) — the ball sits just down and right of his boots.
-  world.ball.x = 248;
-  world.ball.y = 552;
+  // The ball, centred under the stat cards: the old spot at the man of the
+  // match's feet sat alone in the bottom-left corner once the columns moved
+  // in, and the middle of the cards is taken — the strip below them, with
+  // the "Press R" line skipped on staged frames, is the free spot.
+  world.ball.x = 640;
+  world.ball.y = 668;
   world.ball.vx = 0;
   world.ball.vy = 0;
   return { screen: SCREEN_FULLTIME };

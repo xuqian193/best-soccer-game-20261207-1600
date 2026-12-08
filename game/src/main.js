@@ -17,7 +17,7 @@
 //   - Idle 5 s and the AI plays the carrier for you until you touch a key.
 //
 // MEASURED, NOT CLAIMED
-//   - 66/66 automated tests pass (node --test tests/game.test.mjs).
+//   - 69/69 automated tests pass (node --test tests/game.test.mjs).
 //   - 0 console errors across the four staged screenshots.
 //   - 60 FPS (59.9 measured in headless Chrome, live title screen, 3 s).
 //   - Fixed 1/60 s simulation step.

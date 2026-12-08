@@ -19,6 +19,8 @@ export const GOAL_LINE_LEFT = PITCH.left;
 export const GOAL_LINE_RIGHT = PITCH.right;
 
 // Teams. Original names, original colours — no real club is named anywhere.
+// Keeper shirts must contrast with the grass as well as with their own
+// outfield: a keeper who blends into the stripes is invisible at cell size.
 export const TEAMS = {
   FOX: {
     key: 'FOX',
@@ -37,7 +39,7 @@ export const TEAMS = {
     primary: '#0e7490',
     secondary: '#22d3ee',
     trim: '#ffffff',
-    keeper: '#a3e635',
+    keeper: '#ec4899', // vivid pink: a lime keeper vanished into the grass at cell size
     text: '#ffffff',
   },
 };
@@ -136,11 +138,13 @@ export const AI = {
 
 // Crowd: rows of coloured dots around the pitch, zoned by stand — a home block
 // in Fox orange, an away block in Shark teal, and a little neutral colour in
-// between, so the stands read as two ends, not random confetti.
+// between, so the stands read as two ends, not random confetti. The dots sit
+// at 30% strength and only 3 px wide, on the top and bottom edges only: the
+// stands are background, never the brightest thing in the frame.
 export const CROWD = {
   rows: 3,
   gap: 15,
-  dotRadius: 4,
+  dotRadius: 3,
   home: ['#e8491d', '#ff6b35', '#ff9a3c', '#ffffff'],
   away: ['#0e7490', '#22d3ee', '#67e8f9', '#ffffff'],
   neutral: ['#fbbf24', '#f472b6', '#a78bfa', '#e2e8f0'],

@@ -56,7 +56,7 @@ export function createRenderer(canvas) {
     }
   }
   // Top and bottom stands only: the side columns were the noisiest thing on
-  // the screen and carried no information. The dots sit at half strength so
+  // the screen and carried no information. The dots sit at 30% strength so
   // the pitch, not the stands, is the brightest thing in the frame.
   for (let row = 0; row < CROWD.rows; row += 1) {
     const yTop = 14 + row * 16;
@@ -72,7 +72,7 @@ export function createRenderer(canvas) {
     ctx.fillRect(0, 0, CANVAS.width, 8);
     ctx.fillRect(0, CANVAS.height - 8, CANVAS.width, 8);
     ctx.save();
-    ctx.globalAlpha = 0.5;
+    ctx.globalAlpha = 0.3;
     for (const dot of crowd) {
       const lift = fx.crowdLift(dot.t);
       ctx.fillStyle = dot.colour;
@@ -204,12 +204,14 @@ export function createRenderer(canvas) {
   }
 
   /** A verb pill on an arrow's midpoint — PASS, SHOOT — so the line says
-   * what it is, not just where it points. Dark pill, white bold text. */
+   * what it is, not just where it points. Dark pill, white bold text, 28 px:
+   * at 20 px the word was unreadable in a 250 px cell, and the pill is the
+   * only label the pass lane gets. */
   function drawVerbPill(text, cx, cy) {
-    ctx.font = `bold 20px ${FONT}`;
+    ctx.font = `bold 28px ${FONT}`;
     const tw = ctx.measureText(text).width;
     ctx.fillStyle = 'rgba(0,0,0,0.7)';
-    roundRect(cx - tw / 2 - 10, cy - 15, tw + 20, 30, 8);
+    roundRect(cx - tw / 2 - 14, cy - 21, tw + 28, 42, 10);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
@@ -279,14 +281,22 @@ export function createRenderer(canvas) {
     ctx.strokeStyle = 'rgba(0,0,0,0.45)';
     ctx.lineWidth = 2;
     if (player.diving) {
+      // A white halo behind the flat-out body, so the keeper reads as a
+      // shape on the grass at any size instead of a smudge of shirt
+      // colour — the old lime shirt vanished into the stripes at cell size.
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 30, 0, Math.PI * 2);
+      ctx.fill();
       // Flat out on the ground: a long horizontal body, not a standing circle.
+      ctx.fillStyle = colour;
       ctx.beginPath();
       ctx.ellipse(0, 0, 22, 9, 0, 0, Math.PI * 2);
       ctx.fill();
       // A white outline keeps the body readable on the grass, and the number
       // stays on the shirt even flat out.
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 3;
       ctx.stroke();
       ctx.fillStyle = '#ffffff';
       ctx.font = `800 11px ${FONT}`;
@@ -495,7 +505,7 @@ export function createRenderer(canvas) {
     ctx.fillStyle = '#ffffff';
     ctx.font = `bold 14px ${FONT}`;
     ctx.textAlign = 'left';
-    ctx.fillText('STAMINA  (SHIFT = sprint)', x0, y0 - 9);
+    ctx.fillText('STAMINA', x0, y0 - 9);
     ctx.fillStyle = 'rgba(255,255,255,0.25)';
     ctx.fillRect(x0, y0, w, h);
     const frac = player.stamina / 100;
@@ -703,12 +713,21 @@ export function createRenderer(canvas) {
       ctx.fillText(card.label, cx + cardW / 2, cy + 60);
       cx += cardW + gap;
     }
-    centreText('Press R to play again — 1/2/3 to change difficulty', cy + cardH + 30, 22, '#ffffff');
+    // Staged frames skip the key hint: the ticker below already says what
+    // the frame is, and the line is noise at cell size. Live play keeps it.
+    if (!world.staged) {
+      centreText('Press R to play again — 1/2/3 to change difficulty', cy + cardH + 30, 22, '#ffffff');
+    }
   }
 
   function drawTitle(world) {
     ctx.fillStyle = 'rgba(8,20,12,0.72)';
     ctx.fillRect(0, 0, CANVAS.width, CANVAS.height);
+    // The cover carries the real scoreboard at the top — 0–0, 00:00 at
+    // kick-off — so the first frame shows a score and a clock like every
+    // other frame, instead of hiding them in the bottom ticker. It is the
+    // same board, painted after the overlay so the dimming never touches it.
+    drawScoreboard(world, SCREEN_TITLE);
     centreText(GAME_TITLE.toUpperCase(), 168, 92, '#ffffff');
     centreText(`${STADIUM}  •  EMBER FOXES vs TIDE SHARKS`, 232, 28, COLOURS.gold);
     centreText('Charge the shot, beat the keeper, take the cup.', 278, 24, COLOURS.dimText);
@@ -825,7 +844,10 @@ export function createRenderer(canvas) {
     if (screen === SCREEN_COUNTDOWN) drawCountdown(world);
     if (screen === SCREEN_GOAL) {
       drawGoalBanner(world);
-      drawCommentary(world);
+      // Staged goal frames skip the commentary pill: the ticker already
+      // says who scored and how, and the pill is a black band at cell size.
+      // Live goal frames keep it.
+      if (!world.staged) drawCommentary(world);
     }
     if (screen === SCREEN_HALFTIME) drawHalftime(world);
     if (screen === SCREEN_FULLTIME) drawFullTime(world);
