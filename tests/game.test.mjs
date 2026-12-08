@@ -744,21 +744,44 @@ test('all four staged shots render without throwing', () => {
       assert.equal(world.score.SHK, 0);
     }
     if (name === 'play') {
-      // The shot before the opener: 12:31, 0–0, nine-tenths charged,
-      // stamina down to 32, the ball 24 px ahead of the carrier's boots.
-      assert.equal(formatClock(world.clockSeconds), '12:31');
-      assert.equal(world.score.FOX, 0);
+      // The shot at 35', Foxes 1–0 up on K. Fox's 13' opener: nine-tenths
+      // charged, stamina down to 32, the ball 24 px ahead of the carrier's
+      // boots, the pass lane on to the runner wide right.
+      assert.equal(formatClock(world.clockSeconds), '35:00');
+      assert.equal(world.score.FOX, 1);
+      assert.equal(world.score.SHK, 0);
+      assert.deepEqual(world.scorers, [{ minute: 13, name: 'K. Fox', team: 'FOX' }]);
       assert.equal(world.chargePower, 0.9);
       assert.equal(world.controlled.stamina, 32);
       assert.equal(world.ball.x - world.controlled.x, 24);
-      assert.equal(world.passArrow, null);
+      assert.ok(world.passArrow, 'the pass lane should be drawn');
       assert.equal(world.runArrows.length, 1);
+      assert.ok(world.ticker.includes('SHOTS 5–3'), `ticker should carry the match numbers: ${world.ticker}`);
+      assert.ok(world.ticker.includes(`SHOT ${shotQuality(world, world.controlled)}%`),
+        'the ticker SHOT figure must be the computed one, not hand-written');
     }
     if (name === 'goal') {
-      assert.equal(world.goalBanner.minute, 13);
-      assert.equal(world.scorers[0].minute, 13);
-      assert.equal(world.ball.x, 1188);
-      assert.ok(world.commentary.startsWith("13' K. Fox"));
+      // The 84' winner: K. Fox completes his hat-trick, 3–2, the scorers
+      // board identical to the full-time board.
+      assert.equal(world.score.FOX, 3);
+      assert.equal(world.score.SHK, 2);
+      assert.equal(world.half, 2, '84′ is second half');
+      assert.equal(formatClock(world.clockSeconds, world.half), '84:00');
+      assert.equal(world.goalBanner.minute, 84);
+      assert.deepEqual(world.scorers.map((s) => s.minute), [13, 42, 58, 71, 84]);
+      assert.equal(world.ball.x, 1150);
+      assert.equal(world.ball.y, PITCH_CENTRE.y - 18);
+      assert.ok(world.commentary.startsWith("84' K. Fox"));
+      assert.ok(world.ticker.includes("84' K. FOX HAT-TRICK"), `ticker should name the hat-trick: ${world.ticker}`);
+      // Ball in the net, keeper down on his line, scorer celebrating —
+      // three separate shapes, none under the GOAL! band.
+      const keeper = world.players.find((p) => p.team === 'SHK' && p.role === 'GK');
+      assert.equal(keeper.diving, true);
+      assert.ok(Math.abs(keeper.x - 1180) < 40, `the keeper should be on his line: x=${keeper.x}`);
+      const scorer = world.players.find((p) => p.team === 'FOX' && p.number === 5);
+      assert.ok(scorer.celebrating > 0, 'the scorer should be celebrating');
+      const gap = Math.hypot(scorer.x - world.ball.x, scorer.y - world.ball.y);
+      assert.ok(gap <= 170, `the scorer should celebrate within 170 px of the ball: ${gap}`);
     }
     if (name === 'end') {
       assert.equal(world.attackLeft, 'FOX');
