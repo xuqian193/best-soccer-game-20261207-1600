@@ -203,6 +203,20 @@ export function createRenderer(canvas) {
     ctx.fill();
   }
 
+  /** A verb pill on an arrow's midpoint — PASS, SHOOT — so the line says
+   * what it is, not just where it points. Dark pill, white bold text. */
+  function drawVerbPill(text, cx, cy) {
+    ctx.font = `bold 20px ${FONT}`;
+    const tw = ctx.measureText(text).width;
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    roundRect(cx - tw / 2 - 10, cy - 15, tw + 20, 30, 8);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, cx, cy + 1);
+  }
+
   function drawPlayer(player, world, now) {
     const team = TEAMS[player.team];
     const isControlled = world.controlled === player;
@@ -437,6 +451,19 @@ export function createRenderer(canvas) {
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2;
     ctx.strokeRect(x0, y0, w, h);
+    // The bar is the charge, not the shot: label it CHARGE with its own
+    // number, so the 90% charge and the SHOT % quality pill beside the bar
+    // never read as two numbers for the same thing.
+    const chargeLabel = `CHARGE ${Math.round(world.chargePower * 100)}%`;
+    ctx.font = `bold 18px ${FONT}`;
+    const cw = ctx.measureText(chargeLabel).width;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    roundRect(x0 - 16 - cw - 16, y0 - 4, cw + 16, h + 8, 8);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(chargeLabel, x0 - 24, y0 + h / 2);
     // Shot quality, from distance, angle and pressure — beside the bar, so the
     // player can see what the shot is worth before letting go. It gets its
     // own dark pill: bare white text on the crowd dots is unreadable.
@@ -501,14 +528,14 @@ export function createRenderer(canvas) {
   /** The commentary line: the last goal event, on a dark pill, bottom left. */
   function drawCommentary(world) {
     if (!world.commentary) return;
-    ctx.font = `bold 20px ${FONT}`;
+    ctx.font = `bold 24px ${FONT}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     const w = ctx.measureText(world.commentary).width;
     const x0 = 24;
     const y0 = 600;
     ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    roundRect(x0 - 10, y0 - 15, w + 20, 30, 8);
+    roundRect(x0 - 10, y0 - 18, w + 20, 36, 8);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.fillText(world.commentary, x0, y0 + 1);
@@ -535,11 +562,15 @@ export function createRenderer(canvas) {
   function drawGoalBanner(world) {
     const banner = world.goalBanner;
     if (!banner) return;
-    // One line only: the band hugs the GOAL! word and ends above the players
-    // and the ball, so the celebration stays visible. The scoreboard already
-    // shows the score, and the commentary pill says who scored and how.
+    // One line only: the band hugs the GOAL! word — measured, not full
+    // width — and ends above the players and the ball, so the celebration
+    // stays visible. The scoreboard already shows the score, and the
+    // commentary pill says who scored and how.
+    ctx.font = `bold 96px ${FONT}`;
+    const tw = ctx.measureText('GOAL!').width;
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.fillRect(0, 232, CANVAS.width, 120);
+    roundRect(CANVAS.width / 2 - tw / 2 - 36, 232, tw + 72, 120, 12);
+    ctx.fill();
     centreText('GOAL!', 295, 96, COLOURS.gold);
   }
 
@@ -747,16 +778,19 @@ export function createRenderer(canvas) {
       for (const arrow of world.runArrows) {
         if (world.time < arrow.until) {
           const fade = Math.max(0.25, (arrow.until - world.time) / 0.6);
-          drawArrow(arrow.x, arrow.y, arrow.tx, arrow.ty, `rgba(245,197,24,${(0.85 * fade).toFixed(2)})`, 5);
+          drawArrow(arrow.x, arrow.y, arrow.tx, arrow.ty, `rgba(245,197,24,${(0.85 * fade).toFixed(2)})`, 7);
         }
       }
       if (world.passArrow && world.time < world.passArrow.until) {
-        drawArrow(world.passArrow.x, world.passArrow.y, world.passArrow.tx, world.passArrow.ty, 'rgba(255,255,255,0.95)', 6);
+        drawArrow(world.passArrow.x, world.passArrow.y, world.passArrow.tx, world.passArrow.ty, 'rgba(255,255,255,0.95)', 7);
         ctx.strokeStyle = 'rgba(255,255,255,0.9)';
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(world.passArrow.tx, world.passArrow.ty, 20, 0, Math.PI * 2);
         ctx.stroke();
+        // The verb, on the lane's midpoint: the white line is a pass.
+        drawVerbPill('PASS ▶', (world.passArrow.x + world.passArrow.tx) / 2,
+          (world.passArrow.y + world.passArrow.ty) / 2);
       }
     }
 

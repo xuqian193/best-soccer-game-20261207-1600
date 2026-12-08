@@ -38,11 +38,13 @@ export function createParticles(random) {
     }
   }
 
-  /** A goal's confetti: bursts from both goals and the centre of the pitch. */
-  function goalBurst(now, goalX, goalY) {
-    burst(goalX, goalY, 90);
-    burst(640, 200, 50);
-    burst(goalX, goalY - 120, 40);
+  /** A goal's confetti: bursts from both goals and the centre of the pitch.
+   * `scale` multiplies the piece count — the staged goal frame doubles it
+   * so the celebration reads in a 250 px cell; live goals keep scale 1. */
+  function goalBurst(now, goalX, goalY, scale = 1) {
+    burst(goalX, goalY, Math.round(90 * scale));
+    burst(640, 200, Math.round(50 * scale));
+    burst(goalX, goalY - 120, Math.round(40 * scale));
     crowdCheer(now, 3.2);
   }
 

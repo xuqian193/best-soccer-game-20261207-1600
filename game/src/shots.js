@@ -2,9 +2,10 @@
 // Each scene sets the real world state directly (score, clock, positions) and
 // returns the screen to draw over it, so the frame is exactly what the game
 // shows in that moment. The four scenes tell one match in order:
-//   title screen at kick-off 00:00 → a charged shot at 0–0, 12:31
-//   → K. Fox scores at 12:47 to make it 1–0 (13')
-//   → full time 3–2 at 90:00, K. Fox hat-trick 13'/58'/84', R. Tide 42'/71'.
+//   title screen at kick-off 00:00 → Foxes lead 1–0 at 35' after K. Fox's
+//   13' opener, pressing for a second → K. Fox completes his hat-trick at
+//   84' to win it 3–2 → full time 3–2 at 90:00, K. Fox hat-trick 13'/58'/84',
+//   R. Tide 42'/71'.
 // &seed=N re-seeds the world; the staging itself is deterministic.
 import { PITCH_CENTRE } from './config.js';
 import { shotQuality } from './ai.js';
@@ -35,35 +36,40 @@ function stageTitle(world) {
 }
 
 /**
- * The shot frame, one minute before the opener: the Fox forward carries it
- * into the middle of the pitch at 12:31, 0–0, the shot already nine-tenths
- * charged, his stamina down to 32 (amber), two Sharks pressing him from the
- * front — the instant before the 13' goal. Everything that matters sits in
- * the central third, so it still reads in a 250 px cell.
+ * The shot frame, at 35' with the Foxes 1–0 up: K. Fox opened the scoring
+ * at 13' and the Foxes are pressing for a second before the Sharks level at
+ * 42'. The carrier holds the ball in the middle of the pitch, nine-tenths
+ * charged, his stamina down to 32 (amber), two Sharks pressing him from
+ * either side — the pass is on to the runner wide right, the shot is on
+ * straight ahead. Everything that matters sits in the central third, so it
+ * still reads in a 250 px cell.
  */
 function stagePlay(world) {
   world.reset();
   world.phase = PHASE_PLAY;
   world.phaseTime = 0;
-  world.clockSeconds = clockSecondsFor(12, 31);
+  world.clockSeconds = clockSecondsFor(35, 0);
   world.time = 10;
+  world.score = { FOX: 1, SHK: 0 };
+  world.scorers = [{ minute: 13, name: 'K. Fox', team: 'FOX' }];
 
   // Foxes: keeper home, a defender and the midfielder breaking forward, the
-  // runner (3) already moving toward the box.
+  // runner (3) already wide on the right, waiting for the pass.
   placeByNumber(world, 'FOX', 1, 140, PITCH_CENTRE.y);
   placeByNumber(world, 'FOX', 2, 430, 230);
-  placeByNumber(world, 'FOX', 3, 880, 300);
+  const target = placeByNumber(world, 'FOX', 3, 950, 300);
   placeByNumber(world, 'FOX', 4, 520, 480);
   const carrier = placeByNumber(world, 'FOX', 5, 640, PITCH_CENTRE.y);
   carrier.facing = 0;
   // A long shift already spent: stamina 32, amber, one sprint from winded.
   carrier.stamina = 32;
 
-  // Sharks: keeper half a step off his line, two men pressing the carrier
-  // from the front, one tracking the runner, one holding midfield.
-  placeByNumber(world, 'SHK', 1, 1120, PITCH_CENTRE.y);
-  placeByNumber(world, 'SHK', 2, 706, 312);
-  placeByNumber(world, 'SHK', 3, 706, 408);
+  // Sharks: keeper on his line, two men pressing the carrier from either
+  // side — both inside 90 px of the ball — one tracking the runner, one
+  // holding midfield.
+  placeByNumber(world, 'SHK', 1, 1154, PITCH_CENTRE.y);
+  placeByNumber(world, 'SHK', 2, 600, 330);
+  placeByNumber(world, 'SHK', 3, 730, 390);
   placeByNumber(world, 'SHK', 4, 860, 440);
   placeByNumber(world, 'SHK', 5, 470, 300);
 
@@ -78,14 +84,15 @@ function stagePlay(world) {
   world.ball.lastTouch = 'FOX';
   world.ball.lastTouchPlayer = carrier;
 
-  // The move, drawn on the pitch: one yellow run arrow only — the runner
-  // breaking toward the box. No white pass lane: the pass is not the story
-  // here, the shot is.
+  // The move, drawn on the pitch: a white pass lane from the carrier to the
+  // runner wide right (with a PASS pill on it, and the runner ringed), and
+  // one yellow run arrow showing the runner breaking toward the box. The
+  // pass is the story here as much as the shot: two options, one frame.
   world.runArrows = [
-    { x: 790, y: 340, tx: 872, ty: 306, until: 30 },
+    { x: 820, y: 300, tx: 944, ty: 300, until: 30 },
   ];
-  world.passTarget = null;
-  world.passArrow = null;
+  world.passTarget = { player: target, until: 30 };
+  world.passArrow = { x: 664, y: PITCH_CENTRE.y, tx: 950, ty: 300, until: 30 };
   // Nine-tenths charged: the power bar is burning in its red segment.
   world.chargePower = 0.9;
   world.controlled = carrier;
@@ -103,41 +110,59 @@ function stagePlay(world) {
 }
 
 /**
- * The goal frame: the ball is in the net, the keeper is down, the scorer
- * celebrates. Scorer and keeper stand below the GOAL! band, so the band
- * never covers them, and the ball sits in the lower half of the net, clear
- * of the band too.
+ * The goal frame: the winner at 84' — K. Fox completes his hat-trick, low
+ * into the far corner, and the Foxes lead 3–2. The ball is in the net, the
+ * keeper is down on his line, the scorer celebrates. The scorers board is
+ * the full-time board, so this frame and the full-time frame agree goal for
+ * goal. Scorer and keeper stand below the GOAL! band, so the band never
+ * covers them, and the ball sits in the net, clear of the band too.
+ *
+ * Note on the minute: the UI-learning note's §(d) D3 says 79', but the
+ * full-time board this frame must match has no 79' goal — the goals are
+ * 13'/42'/58'/71'/84', and 84' is the hat-trick winner. 79' would
+ * contradict the final scorers list, so this frame is 84'.
  */
 function stageGoal(world, fx) {
   world.reset();
   world.phase = PHASE_GOAL;
   world.phaseTime = 0.6;
-  world.clockSeconds = clockSecondsFor(12, 47);
+  world.clockSeconds = clockSecondsFor(84, 0);
+  world.half = 2; // 84' is second half: without this the clock clamps to 45:00
   world.time = 10;
-  world.score = { FOX: 1, SHK: 0 };
-  world.scorers = [{ minute: 13, name: 'K. Fox', team: 'FOX' }];
-  world.goalBanner = { scorer: 'K. Fox', team: 'FOX', minute: 13, until: 30 };
+  world.score = { FOX: 3, SHK: 2 };
+  world.scorers = [
+    { minute: 13, name: 'K. Fox', team: 'FOX' },
+    { minute: 42, name: 'R. Tide', team: 'SHK' },
+    { minute: 58, name: 'K. Fox', team: 'FOX' },
+    { minute: 71, name: 'R. Tide', team: 'SHK' },
+    { minute: 84, name: 'K. Fox', team: 'FOX' },
+  ];
+  world.goalBanner = { scorer: 'K. Fox', team: 'FOX', minute: 84, until: 30 };
   // The banner says GOAL! — the commentary says who and how, not the same
   // words twice.
-  world.commentary = "13' K. Fox finishes the cut-back — low into the far corner.";
+  world.commentary = "84' K. Fox completes his hat-trick — the winner, low into the far corner.";
 
-  // The ball, in the right-hand net's lower half: inside the net, off the
-  // net's back line, below the banner band.
-  world.ball.x = 1188;
-  world.ball.y = 390;
+  // The ball, in the right-hand net: inside the goalmouth, off the net's
+  // back line (1206) and off the right post (1180), high in the net so it
+  // reads as a white dot in the net even in a 250 px cell.
+  world.ball.x = 1150;
+  world.ball.y = PITCH_CENTRE.y - 18;
   world.ball.z = 0;
   world.ball.vx = 0;
   world.ball.vy = 0;
   world.ball.lastTouch = 'FOX';
 
-  // The scorer, arms out, and the beaten keeper on the ground — both below
-  // the banner band (y235–352), both clear of the goalmouth.
-  const scorer = placeByNumber(world, 'FOX', 5, 980, 500);
+  // The scorer, arms out, 170 px from the ball, facing the goal — and the
+  // beaten keeper flat out on his line. The keeper dives low, to the far
+  // side from the ball (the ball is high in the net at y342; he is down at
+  // y388), so the three elements — ball in the net, keeper down, scorer
+  // celebrating — stay three separate shapes instead of one blob.
+  const scorer = placeByNumber(world, 'FOX', 5, 981, 359);
   scorer.celebrating = 3;
   scorer.facing = 0;
   placeByNumber(world, 'FOX', 4, 880, 470);
   placeByNumber(world, 'FOX', 2, 740, 480);
-  const keeper = placeByNumber(world, 'SHK', 1, 1120, 500);
+  const keeper = placeByNumber(world, 'SHK', 1, 1172, 388);
   keeper.diving = true;
   keeper.diveDir = 1;
   keeper.diveTimer = 0.4;
@@ -147,16 +172,17 @@ function stageGoal(world, fx) {
   // under it like his kickoff spot was.
   placeByNumber(world, 'SHK', 5, 560, 500);
 
-  // One more Fox shot than a minute ago: this goal was shot number six.
+  // The match so far, in numbers — the same numbers the full-time frame
+  // closes with: fourteen Fox shots to nine, five saves to six.
   world.stats = {
-    shots: { FOX: 6, SHK: 3 },
-    saves: { FOX: 1, SHK: 1 },
-    possession: { FOX: 58, SHK: 42 },
+    shots: { FOX: 14, SHK: 9 },
+    saves: { FOX: 5, SHK: 6 },
+    possession: { FOX: 61, SHK: 39 },
   };
-  world.ticker = "13' K. FOX SCORES · FOX 1–0 SHK · SHOTS 6–3 · SAVES 1–1";
+  world.ticker = "84' K. FOX HAT-TRICK · FOX 3–2 SHK · SHOTS 14–9 · SAVES 5–6";
 
   if (fx) {
-    fx.goalBurst(10, world.ball.x, world.ball.y);
+    fx.goalBurst(10, world.ball.x, world.ball.y, 2);
     fx.crowdCheer(10, 3.2);
   }
   return { screen: SCREEN_GOAL };
